@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Internal Marks Calculator</title>
+  <!-- Google Fonts: Syne (display) + DM Sans (body) -->
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <!-- React + ReactDOM via CDN -->
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.development.js"></script>
+  <!-- Babel for JSX in browser -->
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    /* ── Reset & base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f0f4ff;
+      --card:      #ffffff;
+      --accent:    #4361ee;
+      --accent2:   #3a0ca3;
+      --soft:      #e8ecfd;
+      --text:      #1a1a2e;
+      --muted:     #6b7280;
+      --success:   #10b981;
+      --error:     #ef4444;
+      --warn:      #f59e0b;
+      --radius:    16px;
+      --shadow:    0 8px 32px rgba(67,97,238,.12);
+      --shadow-lg: 0 20px 60px rgba(67,97,238,.18);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: linear-gradient(135deg, #f0f4ff 0%, #e8ecfd 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(16px, 5vw, 40px);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--card);
+      border-radius: 32px;
+      box-shadow: var(--shadow-lg);
+      width: 100%;
+      max-width: 720px;
+      padding: clamp(24px, 5vw, 48px);
+      animation: fadeUp .6s ease both;
+      backdrop-filter: blur(10px);
+    }
+
+    @keyframes fadeUp {
+      from { 
+        opacity: 0; 
+        transform: translateY(32px); 
+      }
+      to { 
+        opacity: 1; 
+        transform: translateY(0); 
+      }
+    }
+
+    /* ── Header ── */
+    .header { 
+      text-align: center; 
+      margin-bottom: clamp(28px, 5vw, 48px);
+    }
+
+    .header .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--soft) 0%, #dde4fb 100%);
+      color: var(--accent);
+      font-size: clamp(10px, 2vw, 12px);
+      font-weight: 700;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      padding: 6px 16px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(67,97,238,.1);
+    }
+
+    .header h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(28px, 6vw, 42px);
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.2;
+      letter-spacing: -0.5px;
+      margin-bottom: 12px;
+    }
+
+    .header p {
+      font-size: clamp(13px, 2.5vw, 16px);
+      color: var(--muted);
+      line-height: 1.6;
+      max-width: 500px;
+      margin: 0 auto;
+    }
+
+    /* ── Table ── */
+    .marks-table { 
+      width: 100%; 
+      border-collapse: separate; 
+      border-spacing: 0 12px;
+      overflow-x: auto;
+    }
+
+    .marks-table thead th {
+      font-size: clamp(10px, 2vw, 12px);
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 16px 14px 12px;
+      text-align: left;
+      background: transparent;
+      position: relative;
+    }
+
+    .marks-table thead th:not(:first-child) { 
+      text-align: center; 
+    }
+
+    .marks-table thead th::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--soft), transparent);
+    }
+
+    /* column widths */
+    .marks-table .col-component { width: 35%; }
+    .marks-table .col-total     { width: 13%; }
+    .marks-table .col-weight    { width: 13%; }
+    .marks-table .col-obtained  { width: 22%; }
+    .marks-table .col-weighted  { width: 17%; }
+
+    /* Table rows */
+    .marks-table tbody tr {
+      transition: all .3s ease;
+    }
+
+    .marks-table tbody tr td {
+      background: linear-gradient(135deg, var(--soft) 0%, rgba(232, 236, 253, 0.6) 100%);
+      padding: clamp(12px, 2vw, 16px) clamp(10px, 2vw, 14px);
+      font-size: clamp(13px, 2vw, 15px);
+      font-weight: 500;
+      color: var(--text);
+      transition: all .25s ease;
+      border: 1px solid rgba(67, 97, 238, 0.08);
+    }
+
+    .marks-table tbody tr td:first-child {
+      border-radius: 12px 0 0 12px;
+      padding-left: clamp(14px, 2vw, 20px);
+      font-weight: 600;
+      background: linear-gradient(135deg, #f0f4ff 0%, var(--soft) 100%);
+    }
+
+    .marks-table tbody tr td:last-child {
+      border-radius: 0 12px 12px 0;
+      padding-right: clamp(14px, 2vw, 20px);
+    }
+
+    .marks-table tbody tr:hover td {
+      background: linear-gradient(135deg, #dde4fb 0%, #d0d9f7 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(67,97,238,.15);
+    }
+
+    .marks-table tbody tr:hover td:first-child {
+      background: linear-gradient(135deg, #d4dff9 0%, #dde4fb 100%);
+    }
+
+    .marks-table tbody td { text-align: center; }
+    .marks-table tbody td:first-child { text-align: left; }
+
+    /* Number input */
+    .num-input {
+      width: clamp(60px, 100%, 80px);
+      border: 2px solid #d0d9f7;
+      border-radius: 10px;
+      background: #fff;
+      padding: clamp(8px, 1.5vw, 10px) clamp(6px, 1.5vw, 10px);
+      font-family: 'DM Sans', sans-serif;
+      font-size: clamp(13px, 2vw, 15px);
+      font-weight: 600;
+      color: var(--text);
+      text-align: center;
+      outline: none;
+      transition: all .3s cubic-bezier(.4, 0, .2, 1);
+      box-shadow: 0 2px 6px rgba(0,0,0,.04);
+    }
+
+    .num-input::placeholder {
+      color: #b4b9cc;
+    }
+
+    .num-input:hover {
+      border-color: #c5cde8;
+      box-shadow: 0 4px 12px rgba(67,97,238,.1);
+    }
+
+    .num-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(67,97,238,.18), 0 4px 16px rgba(67,97,238,.25);
+      transform: scale(1.02);
+    }
+
+    .num-input.error-input {
+      border-color: var(--error);
+      background: #fff5f5;
+      box-shadow: 0 0 0 4px rgba(239,68,68,.12);
+    }
+
+    .num-input.error-input:focus {
+      box-shadow: 0 0 0 4px rgba(239,68,68,.18), 0 4px 16px rgba(239,68,68,.2);
+    }
+
+    /* Weighted mark pill */
+    .weighted-val {
+      font-weight: 700;
+      color: var(--accent2);
+      background: linear-gradient(135deg, rgba(67,97,238,.08), rgba(58,12,163,.06));
+      padding: 4px 10px;
+      border-radius: 8px;
+      display: inline-block;
+      font-size: clamp(12px, 2vw, 14px);
+    }
+
+    /* Error messages */
+    .err-msg {
+      font-size: clamp(10px, 2vw, 12px);
+      color: var(--error);
+      margin-top: 6px;
+      display: block;
+      font-weight: 500;
+      animation: slideIn .3s ease;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Divider */
+    .divider {
+      height: 2px;
+      background: linear-gradient(90deg, transparent 0%, rgba(67,97,238,.12) 20%, rgba(67,97,238,.12) 80%, transparent 100%);
+      margin: clamp(24px, 4vw, 32px) 0;
+    }
+
+    /* Buttons */
+    .btn-row {
+      display: flex;
+      gap: clamp(10px, 3vw, 16px);
+      justify-content: center;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: clamp(12px, 2vw, 16px) clamp(28px, 4vw, 40px);
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: clamp(13px, 2vw, 15px);
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      transition: all .3s cubic-bezier(.4, 0, .2, 1);
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,.08);
+    }
+
+    .btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: rgba(255,255,255,.2);
+      transition: left .4s ease;
+      z-index: -1;
+    }
+
+    .btn:hover::before {
+      left: 100%;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn:active { 
+      transform: translateY(0) scale(.96);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      color: #fff;
+      box-shadow: 0 8px 24px rgba(67,97,238,.35);
+    }
+
+    .btn-primary:hover { 
+      box-shadow: 0 12px 32px rgba(58,12,163,.4);
+    }
+
+    .btn-ghost {
+      background: linear-gradient(135deg, var(--soft) 0%, #dde4fb 100%);
+      color: var(--text);
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(67,97,238,.1);
+    }
+
+    .btn-ghost:hover { 
+      background: linear-gradient(135deg, #dde4fb 0%, #d0d9f7 100%);
+      box-shadow: 0 6px 16px rgba(67,97,238,.15);
+      color: var(--accent);
+    }
+
+    /* Result panel */
+    .result-panel {
+      margin-top: clamp(24px, 5vw, 40px);
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      border-radius: 24px;
+      padding: clamp(28px, 5vw, 40px);
+      color: #fff;
+      text-align: center;
+      animation: popIn .5s cubic-bezier(.34,1.56,.64,1) both;
+      box-shadow: 0 16px 48px rgba(67,97,238,.3);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .result-panel::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle, rgba(255,255,255,.1) 0%, transparent 70%);
+      animation: pulse 4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    @keyframes popIn {
+      from { 
+        opacity: 0; 
+        transform: scale(.8) translateY(20px);
+      }
+      to { 
+        opacity: 1; 
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .result-panel .label {
+      font-size: clamp(11px, 2vw, 13px);
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      opacity: .85;
+      margin-bottom: 12px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .result-panel .score {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(48px, 10vw, 64px);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -1.5px;
+      position: relative;
+      z-index: 1;
+      margin: 12px 0;
+    }
+
+    .result-panel .score span { 
+      font-size: clamp(18px, 4vw, 28px); 
+      opacity: .7; 
+      font-weight: 600;
+      display: block;
+      margin-top: 8px;
+    }
+
+    .result-panel .grade-badge {
+      display: inline-block;
+      margin-top: 16px;
+      background: rgba(255,255,255,.15);
+      border: 2px solid rgba(255,255,255,.3);
+      border-radius: 12px;
+      padding: 10px 20px;
+      font-size: clamp(13px, 2vw, 15px);
+      font-weight: 700;
+      letter-spacing: .05em;
+      backdrop-filter: blur(10px);
+      position: relative;
+      z-index: 1;
+      transition: all .3s ease;
+    }
+
+    .result-panel .grade-badge:hover {
+      background: rgba(255,255,255,.25);
+      transform: scale(1.05);
+    }
+
+    /* Progress bar */
+    .progress-wrap {
+      margin-top: clamp(16px, 3vw, 24px);
+      background: rgba(255,255,255,.15);
+      border-radius: 999px;
+      height: clamp(6px, 1vw, 10px);
+      overflow: hidden;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,.1);
+      position: relative;
+      z-index: 1;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, rgba(255,255,255,.9), #fff);
+      border-radius: 999px;
+      transition: width 1.2s cubic-bezier(.4,0,.2,1);
+      box-shadow: 0 0 12px rgba(255,255,255,.4);
+    }
+
+    /* Validation alert */
+    .alert {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(135deg, #fef2f2 0%, #fde8e8 100%);
+      border: 2px solid #fecaca;
+      border-radius: 12px;
+      padding: clamp(12px, 2vw, 16px) clamp(14px, 3vw, 18px);
+      font-size: clamp(12px, 2vw, 14px);
+      font-weight: 600;
+      color: var(--error);
+      margin-top: 16px;
+      animation: slideDown .4s cubic-bezier(.34,.42,.64,1);
+      box-shadow: 0 4px 12px rgba(239,68,68,.12);
+    }
+
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .alert span {
+      font-size: 1.2em;
+    }
+
+    /* ── Tablet Responsive ── */
+    @media (max-width: 768px) {
+      body {
+        padding: 20px 12px 40px;
+      }
+
+      .card {
+        border-radius: 24px;
+        padding: 24px;
+      }
+
+      .marks-table .col-component { width: 32%; }
+      .marks-table .col-obtained  { width: 24%; }
+    }
+
+    /* ── Mobile Responsive ── */
+    @media (max-width: 600px) {
+      body {
+        padding: 16px 12px 32px;
+        align-items: flex-start;
+      }
+
+      .card {
+        border-radius: 20px;
+        padding: 20px;
+        margin-top: 20px;
+      }
+
+      .header { 
+        margin-bottom: 24px; 
+      }
+
+      .marks-table { 
+        border-spacing: 0 8px;
+      }
+
+      .marks-table thead {
+        display: none;
+      }
+
+      .marks-table tbody tr {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .marks-table tbody td {
+        background: linear-gradient(135deg, var(--soft) 0%, rgba(232, 236, 253, 0.6) 100%);
+        padding: 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(67, 97, 238, 0.08);
+      }
+
+      .marks-table tbody td:first-child {
+        grid-column: 1 / -1;
+        border-radius: 10px;
+        padding: 12px;
+      }
+
+      .marks-table tbody td::before {
+        content: attr(data-label);
+        font-weight: 700;
+        color: var(--muted);
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: .08em;
+        display: block;
+        margin-bottom: 6px;
+      }
+
+      .marks-table tbody tr:hover td {
+        transform: none;
+      }
+
+      .num-input {
+        width: 100%;
+        max-width: none;
+      }
+
+      .btn-row {
+        flex-direction: column;
+      }
+
+      .btn {
+        width: 100%;
+      }
+
+      .result-panel {
+        margin-top: 24px;
+        padding: 24px 20px;
+      }
+    }
+
+    /* ── Small Mobile ── */
+    @media (max-width: 420px) {
+      .header h1 {
+        font-size: 24px;
+      }
+
+      .header p {
+        font-size: 13px;
+      }
+
+      .btn {
+        padding: 12px 20px;
+        font-size: 13px;
+      }
+
+      .result-panel .score {
+        font-size: 42px;
+      }
+
+      .alert {
+        padding: 12px 12px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<script type="text/babel">
+  const { useState } = React;
+
+  // ── Marking scheme data ──
+  // Each component has a name, totalMarks (max you can get), and weightage (max weighted score)
+  const SCHEME = [
+    { id: "assignment",  label: "Assignment / PBL",    total: 12, weight: 6  },
+    { id: "attendance",  label: "Attendance",           total: 4,  weight: 4  },
+    { id: "mid1",        label: "Mid-Semester Test 1",  total: 20, weight: 10 },
+    { id: "surprise",    label: "Surprise Test",        total: 12, weight: 4  },
+    { id: "mid2",        label: "Mid-Semester Test 2",  total: 20, weight: 10 },
+    { id: "quiz",        label: "Quiz",                 total: 6,  weight: 6  },
+  ];
+
+  // Total possible internal marks = sum of all weightages
+  const MAX_TOTAL = SCHEME.reduce((s, c) => s + c.weight, 0); // 40
+
+  // Helper: grade label based on total
+  function getGrade(total) {
+    if (total >= 36) return "🏆 Outstanding";
+    if (total >= 32) return "⭐ Excellent";
+    if (total >= 28) return "✅ Good";
+    if (total >= 20) return "📘 Average";
+    return "⚠️ Needs Improvement";
+  }
+
+  // ── Main App component ──
+  function App() {
+    // State: obtained marks for each component (keyed by id)
+    const [obtained, setObtained] = useState(
+      Object.fromEntries(SCHEME.map(c => [c.id, ""]))
+    );
+
+    // State: per-field error messages
+    const [errors, setErrors] = useState(
+      Object.fromEntries(SCHEME.map(c => [c.id, ""]))
+    );
+
+    // State: whether results are shown
+    const [showResult, setShowResult] = useState(false);
+
+    // State: global alert (shown when Calculate is clicked with errors)
+    const [globalAlert, setGlobalAlert] = useState("");
+
+    // ── Handle input change ──
+    function handleChange(id, value, total) {
+      // Allow empty string (user is clearing the field)
+      if (value === "") {
+        setObtained(prev => ({ ...prev, [id]: "" }));
+        setErrors(prev => ({ ...prev, [id]: "" }));
+        setShowResult(false);
+        return;
+      }
+
+      const num = parseFloat(value);
+
+      // Validate: must be a non-negative number not exceeding total marks
+      let errMsg = "";
+      if (isNaN(num) || num < 0) {
+        errMsg = "Enter a valid number ≥ 0";
+      } else if (num > total) {
+        errMsg = `Max allowed: ${total}`;
+      }
+
+      setObtained(prev => ({ ...prev, [id]: value }));
+      setErrors(prev => ({ ...prev, [id]: errMsg }));
+      setShowResult(false); // hide result when user edits
+    }
+
+    // ── Calculate weighted marks for one component ──
+    // Formula: (obtained / totalMarks) × weightage
+    function calcWeighted(id) {
+      const comp = SCHEME.find(c => c.id === id);
+      const val = parseFloat(obtained[id]);
+      if (isNaN(val) || val < 0) return null;
+      return ((val / comp.total) * comp.weight).toFixed(2);
+    }
+
+    // ── Handle Calculate button ──
+    function handleCalculate() {
+      let hasError = false;
+      const newErrors = { ...errors };
+
+      // Check every field is filled and error-free
+      SCHEME.forEach(comp => {
+        const val = obtained[comp.id];
+        if (val === "" || val === undefined) {
+          newErrors[comp.id] = "Please enter marks";
+          hasError = true;
+        } else if (newErrors[comp.id]) {
+          hasError = true; // existing error
+        }
+      });
+
+      setErrors(newErrors);
+
+      if (hasError) {
+        setGlobalAlert("Please fix the errors above before calculating.");
+        setShowResult(false);
+        return;
+      }
+
+      setGlobalAlert("");
+      setShowResult(true);
+    }
+
+    // ── Handle Reset button ──
+    function handleReset() {
+      setObtained(Object.fromEntries(SCHEME.map(c => [c.id, ""])));
+      setErrors(Object.fromEntries(SCHEME.map(c => [c.id, ""])));
+      setShowResult(false);
+      setGlobalAlert("");
+    }
+
+    // ── Compute totals (only when result shown) ──
+    const totalInternal = showResult
+      ? SCHEME.reduce((sum, comp) => {
+          const w = parseFloat(calcWeighted(comp.id));
+          return sum + (isNaN(w) ? 0 : w);
+        }, 0).toFixed(2)
+      : null;
+
+    const progressPct = totalInternal ? (parseFloat(totalInternal) / MAX_TOTAL) * 100 : 0;
+
+    // ── Render ──
+    return (
+      <div className="card">
+
+        {/* ── Header ── */}
+        <div className="header">
+          <div className="badge">Academic Tool</div>
+          <h1>Internal Marks Calculator</h1>
+          <p>Enter your obtained marks — we'll compute your weighted internal score.</p>
+        </div>
+
+        {/* ── Marks Table ── */}
+        <table className="marks-table">
+          <thead>
+            <tr>
+              <th className="col-component">Component</th>
+              <th className="col-total">Max</th>
+              <th className="col-weight">Wt.</th>
+              <th className="col-obtained">Obtained</th>
+              <th className="col-weighted">Weighted</th>
+            </tr>
+          </thead>
+          <tbody>
+            {SCHEME.map(comp => {
+              const weighted = showResult ? calcWeighted(comp.id) : "—";
+              const hasErr = !!errors[comp.id];
+
+              return (
+                <tr key={comp.id}>
+                  {/* Component name */}
+                  <td>{comp.label}</td>
+
+                  {/* Max marks */}
+                  <td>{comp.total}</td>
+
+                  {/* Weightage */}
+                  <td>{comp.weight}</td>
+
+                  {/* Obtained marks input */}
+                  <td>
+                    <input
+                      className={`num-input${hasErr ? " error-input" : ""}`}
+                      type="number"
+                      min="0"
+                      max={comp.total}
+                      step="0.5"
+                      placeholder="0"
+                      value={obtained[comp.id]}
+                      onChange={e => handleChange(comp.id, e.target.value, comp.total)}
+                      aria-label={`Obtained marks for ${comp.label}`}
+                    />
+                    {/* Inline error */}
+                    {hasErr && <span className="err-msg">{errors[comp.id]}</span>}
+                  </td>
+
+                  {/* Weighted result */}
+                  <td>
+                    <span className="weighted-val">
+                      {showResult ? weighted : "—"}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+
+        {/* ── Global alert ── */}
+        {globalAlert && (
+          <div className="alert" role="alert">
+            <span>⚠️</span> {globalAlert}
+          </div>
+        )}
+
+        <div className="divider" />
+
+        {/* ── Buttons ── */}
+        <div className="btn-row">
+          <button className="btn btn-ghost" onClick={handleReset}>
+            ↺ Reset
+          </button>
+          <button className="btn btn-primary" onClick={handleCalculate}>
+            ⚡ Calculate
+          </button>
+        </div>
+
+        {/* ── Result panel (shown after successful calculation) ── */}
+        {showResult && totalInternal !== null && (
+          <div className="result-panel" role="status" aria-live="polite">
+            <div className="label">Total Internal Marks</div>
+            <div className="score">
+              {totalInternal}
+              <span> / {MAX_TOTAL}</span>
+            </div>
+            <div className="grade-badge">{getGrade(parseFloat(totalInternal))}</div>
+
+            {/* Progress bar */}
+            <div className="progress-wrap">
+              <div
+                className="progress-bar"
+                style={{ width: `${progressPct}%` }}
+                role="progressbar"
+                aria-valuenow={progressPct}
+                aria-valuemin="0"
+                aria-valuemax="100"
+              />
+            </div>
+          </div>
+        )}
+
+      </div>
+    );
+  }
+
+  // ── Mount the App ──
+  const root = ReactDOM.createRoot(document.getElementById("root"));
+  root.render(<App />);
+</script>
+
+</body>
+</html>
